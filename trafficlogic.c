@@ -2,12 +2,21 @@
 #include <hidef.h>
 #include "derivative.h"
 
-//lighting, 00SG/SY_SR/MG/MY/MR 
-#define MAIN_GREEN_SIDE_RED    0x0C //0000_1100
-#define MAIN_YELLOW_SIDE_RED   0x0A //0000_1010
+//lighting, 0/0/SG1/SY1/SR1/MG1/MY1/MR1 
+//PORTB 7 6 5 4 3 2 1 0
+//lighting, 0/0/SG2/SY2/SR2/MG2/MY2/MR2
+//PORTA 7 6 5 4 3 2 1 0
+#define MAIN_GREEN_SIDE_RED1    0x0C //0000_1100
+#define MAIN_YELLOW_SIDE_RED1   0x0A //0000_1010
 #define ALL_RED                0x09 //0000_1001
-#define MAIN_RED_SIDE_GREEN    0x21 //0010_0001
-#define MAIN_RED_SIDE_YELLOW   0x11 //0001_0001
+#define MAIN_RED_SIDE_GREEN1   0x21 //0010_0001
+#define MAIN_RED_SIDE_YELLOW1   0x11 //0001_0001
+
+#define MAIN_GREEN_SIDE_RED2    0x0C //0000_1100
+#define MAIN_YELLOW_SIDE_RED2   0x0A //0000_1010
+
+#define MAIN_RED_SIDE_GREEN2    0x21 //0010_0001
+#define MAIN_RED_SIDE_YELLOW2   0x11 //0001_0001
 
 // states
 #define S_MAIN_GREEN   0
@@ -71,7 +80,7 @@ void main(void)
         {
             if(SideNeedsGreen() || (!piAlive && elapsed >= GREEN_MS)) //at green but cars waited long enough OR lost comms to Pi
             {
-                Go(S_MAIN_YELLOW, MAIN_YELLOW_SIDE_RED);
+                Go(S_MAIN_YELLOW, MAIN_YELLOW_SIDE_RED1 | MAIN_YELLOW_SIDE_RED2);
             }
         }
         else if(state == S_MAIN_YELLOW)
@@ -80,7 +89,7 @@ void main(void)
         }
         else if(state == S_RED_A)
         {
-            if(elapsed >= ALL_RED_MS) Go(S_SIDE_GREEN, MAIN_RED_SIDE_GREEN);
+            if(elapsed >= ALL_RED_MS) Go(S_SIDE_GREEN, MAIN_RED_SIDE_GREEN1 | MAIN_RED_SIDE_GREEN2);
         }
         else if(state == S_SIDE_GREEN)
         {
@@ -88,7 +97,7 @@ void main(void)
                (elapsed >= SIDE_MIN_MS && piAlive && sideCars == 0) ||
                (!piAlive && elapsed >= GREEN_MS)) //max side green OR pi alive and 5s passed and no cars waiting OR pi is dead and 15s passed
             {
-                Go(S_SIDE_YELLOW, MAIN_RED_SIDE_YELLOW);
+                Go(S_SIDE_YELLOW, MAIN_RED_SIDE_YELLOW1 | MAIN_RED_SIDE_YELLOW2);
             }
         }
         else if(state == S_SIDE_YELLOW)
@@ -97,7 +106,7 @@ void main(void)
         }
         else if(state == S_RED_B)
         {
-            if(elapsed >= ALL_RED_MS) Go(S_MAIN_GREEN, MAIN_GREEN_SIDE_RED);
+            if(elapsed >= ALL_RED_MS) Go(S_MAIN_GREEN, MAIN_GREEN_SIDE_RED1 | MAIN_GREEN_SIDE_RED2);
         }
     }
 }
@@ -118,6 +127,7 @@ void Go(unsigned char newState, unsigned char pattern)
     state = newState;
     elapsed = 0;
     PORTB = pattern;
+    PORTA = pattern;
 }
 
 void PLL_Init(void)     // from lab 5: 8 MHz -> 24 MHz bus
@@ -141,8 +151,10 @@ void IO_Init(void)
 {
     DDRJ |= 0x02;       // PJ1 output
     PTJ &= 0xFD;        // PJ1 low = enable the PORTB LEDs
+    DDRA = 0xFF;        // PA7-PA0 outputs
     DDRB = 0xFF;        // PB7-PB0 outputs
     PORTB = ALL_RED;
+    PORTA = ALL_RED;
 }
 
 void delay_ms(unsigned int ms)   // copy and pasted over from lab 5
