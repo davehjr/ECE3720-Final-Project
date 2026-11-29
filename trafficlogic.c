@@ -45,6 +45,7 @@ unsigned char emergency = 0;    // 1 = emergency vehicle
 
 unsigned char state = S_RED_B;  // start safe, leads to main green
 unsigned int elapsed = 0;       // ms spent in the current state
+unsigned int sideWaitMs = 0;    // ms the first side-street car has waited
 
 void IO_Init(void);
 void Go(unsigned char newState, unsigned char pattern);
@@ -72,6 +73,17 @@ void main(void)
         Pi_Read();
         piAlive  = Pi_Alive();
         sideCars = Pi_Cars();
+        
+        // the Dragon12 times how long side-street cars have waited
+        if(state == S_SIDE_GREEN || state == S_SIDE_YELLOW || sideCars == 0)
+        {
+            sideWaitMs = 0;
+        }
+        else if(sideWaitMs < 65000)
+        {
+            sideWaitMs++;
+        }
+        sideWait = (unsigned char)(sideWaitMs / 1000);
         // emergency overrides everything
         if(emergency)
         {
