@@ -80,10 +80,17 @@ https://docs.edgeimpulse.com/hardware/boards/raspberry-pi-5
 https://docs.edgeimpulse.com/hardware/deployments/run-cpp-overview\
 - Run C++ Library on Custom Boards: contains steps and skeleton code for edge impulse C++ implementation
 https://docs.edgeimpulse.com/hardware/deployments/run-cpp#create-an-application
+- OpenCV Tutorials: Contains official OpenCV documentation along with installation steps
+https://www.opencv-srf.com/2017/11/opencv-cpp-api.html
+- OpenCV Tutorial C++: Provides breakdown of features/syntax in C++, useful for extracting pixel data
+https://www.opencv-srf.com/2017/11/opencv-cpp-api.html
 - Configuring the Raspberry Pi 5 Serial Port: information on how to handle RPI serial ports
 https://resources.basicmicro.com/configuring-the-raspberry-pi-5-serial-port/
 - How to Run a Script on Startup for Raspberry Pi: useful for executing apps on reboot
 https://www.youtube.com/watch?v=Gl9HS7-H0mI
+
+Generative AI Prompts (Microsoft Copilot)
+- See https://github.com/davehjr/ECE3720-Final-Project/edit/main/GenAI_Prompts.txt
 
 ## CAD Traffic Intersection Design and Pi to Dragon12 Communication Research (Justin Aquilina)
 
