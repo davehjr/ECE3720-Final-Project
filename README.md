@@ -54,21 +54,36 @@ Files: Raspberry Pi 5 Terminal Communication, cardet1-cpp-mcu-v2-impulse-#1.zip
 - Raspberry Pi 5 Camera Module 3
 
 ### Board setup
-- Connect mouse, keyboard, and monitor via USB and HDMI (for demo)
+- Connect to Raspberry Pi with headless setup, use RealVNC for remote desktop (VNC connection)
 - Connect Pi Camera Module 3 to CAM/DISP 1
+- Connect LED to GPIO 26
+- Wire Raspberry Pi GPIO 14 (Tx) to Dragon12 PS2 (SCI1, Rx)
+- Configure C++ program to run on startup with crontab
 - Power with 5v USB-C Power Supply
 
-### Demo controls
+### Demo 1 controls
 - Enter "edge-impulse-linux" in terminal to connect to machine learning dataset
 - Enter "edge-impulse-linux-runner" to view camera data in real time
 
+### Demo 2 controls
+- Execute app located in ei_demo
+- Alternatively set up "sudo crontab -e" to run app on reboot
+
 ### References
+- Raspberry Pi Headless Setup: shows steps to use a VNC to connect to RPI via remote desktop
+https://www.youtube.com/watch?v=9fEnvDgxwbI
 - Raspberry Pi 5 Camera Module 3 Datasheet: Obtained specifications on Camera Module 3 and how to setup with Pi properly 
 https://pip-assets.raspberrypi.com/categories/786-raspberry-pi-camera-module3/documents/RP-008151-DS-1-camera-module-3-product-brief.pdf
 - Raspberry Pi 5 Edge Impulse Documentation: Explained how to setup RPI 5 to work with edge impulse, listed required terminal commands
 https://docs.edgeimpulse.com/hardware/boards/raspberry-pi-5 
 - C++ Library Edge Impulse Documentation: Information on how to use C++ library outputted from edge impulse 
-https://docs.edgeimpulse.com/hardware/deployments/run-cpp-overview
+https://docs.edgeimpulse.com/hardware/deployments/run-cpp-overview\
+- Run C++ Library on Custom Boards: contains steps and skeleton code for edge impulse C++ implementation
+https://docs.edgeimpulse.com/hardware/deployments/run-cpp#create-an-application
+- Configuring the Raspberry Pi 5 Serial Port: information on how to handle RPI serial ports
+https://resources.basicmicro.com/configuring-the-raspberry-pi-5-serial-port/
+- How to Run a Script on Startup for Raspberry Pi: useful for executing apps on reboot
+https://www.youtube.com/watch?v=Gl9HS7-H0mI
 
 ## CAD Traffic Intersection Design and Pi to Dragon12 Communication Research (Justin Aquilina)
 
