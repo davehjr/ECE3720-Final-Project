@@ -1,6 +1,7 @@
 
 #include <hidef.h>
 #include "derivative.h"
+#include "clock.h"
 
 //lighting, 0/0/SG1/SY1/SR1/MG1/MY1/MR1 
 //PORTB 7 6 5 4 3 2 1 0
@@ -44,26 +45,26 @@ unsigned char emergency = 0;    // 1 = emergency vehicle
 unsigned char state = S_RED_B;  // start safe, leads to main green
 unsigned int elapsed = 0;       // ms spent in the current state
 
-void PLL_Init(void);
-void Timer_Init(void);
 void IO_Init(void);
-void delay_ms(unsigned int ms);
 void Go(unsigned char newState, unsigned char pattern);
 unsigned char SideNeedsGreen(void);
 
 void main(void)
 {
-    PLL_Init();
-    Timer_Init();
+    unsigned int lastTick;
+
+    clock_init();       // 24 MHz bus + 1 ms timer interrupt (clock.c)
     IO_Init();
+    EnableInterrupts;
 
     Go(S_RED_B, ALL_RED); //start at all red
+    lastTick = clock_ms();
 
     for(;;)
     {
-        delay_ms(1);        // one millisecond passes each loop
+        while(lastTick == clock_ms()) {}   // wait for the next 1 ms timer interrupt
+        lastTick++;
         elapsed++;
-
         // emergency overrides everything
         if(emergency)
         {
@@ -130,22 +131,7 @@ void Go(unsigned char newState, unsigned char pattern)
     PORTA = pattern;
 }
 
-void PLL_Init(void)     // from lab 5: 8 MHz -> 24 MHz bus
-{
-    CLKSEL &= 0x7F;
-    PLLCTL |= 0x40;
-    SYNR = 0x02;
-    REFDV = 0x00;
-    while(!(CRGFLG & 0x08)) {}
-    CLKSEL |= 0x80;
-}
 
-void Timer_Init(void)   // from Reaction Time lab
-{
-    TSCR1 = 0x80;       // enable timer
-    TSCR2 = 0x07;       // prescaler 128 -> 187,500 ticks/sec
-    TIOS = 0x40;        // channel 6 = output compare
-}
 
 void IO_Init(void)
 {
@@ -157,14 +143,3 @@ void IO_Init(void)
     PORTA = ALL_RED;
 }
 
-void delay_ms(unsigned int ms)   // copy and pasted over from lab 5
-{
-    unsigned int i;
-
-    for(i = 0; i < ms; i++)
-    {
-        TFLG1 = 0x40;
-        TC6 = TCNT + 188;       // ~1 ms
-        while(!(TFLG1 & 0x40)) {}
-    }
-}
