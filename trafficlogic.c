@@ -2,6 +2,7 @@
 #include <hidef.h>
 #include "derivative.h"
 #include "clock.h"
+#include "pi_link.h"
 
 //lighting, 0/0/SG1/SY1/SR1/MG1/MY1/MR1 
 //PORTB 7 6 5 4 3 2 1 0
@@ -55,6 +56,7 @@ void main(void)
 
     clock_init();       // 24 MHz bus + 1 ms timer interrupt (clock.c)
     IO_Init();
+    SCI1_Init();        // receive bytes from the Pi (pi_link.c)
     EnableInterrupts;
 
     Go(S_RED_B, ALL_RED); //start at all red
@@ -65,6 +67,11 @@ void main(void)
         while(lastTick == clock_ms()) {}   // wait for the next 1 ms timer interrupt
         lastTick++;
         elapsed++;
+        
+        // camera data from the Pi
+        Pi_Read();
+        piAlive  = Pi_Alive();
+        sideCars = Pi_Cars();
         // emergency overrides everything
         if(emergency)
         {
