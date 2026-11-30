@@ -1,0 +1,33 @@
+// INSTALL THESE TO USE RPI5 AND CAM MODULE IN EDGE IMPULSE
+sudo apt update
+curl -sL https://deb.nodesource.com/setup_20.x | sudo bash -
+sudo apt install -y gcc g++ make build-essential nodejs sox gstreamer1.0-tools gstreamer1.0-plugins-good gstreamer1.0-plugins-base gstreamer1.0-plugins-base-apps
+sudo npm install edge-impulse-linux -g --unsafe-perm
+
+sudo npm install -g npm@10.8.1
+sudo apt install gstreamer1.0-libcamera
+sudo raspi-config
+
+// ONCE INSTALLED USE THESE
+rpicam-hello -t 5000 // camera preview for 5 seconds
+edge-impulse-linux // connects rpi5 cam to edge impulse
+edge-impulse-linux --clean // disconnects from previous edge impulse project, lets you connect to a new one
+edge-impulse-linux-runner // displays live object detection feed (output of machine learning program)
+
+// INSTALLING OPENCV
+sudo apt update && sudo apt upgrade -y // Update packages
+sudo apt install -y build-essential cmake git libgtk-3-dev \ // Install dependencies and build tools
+  libavcodec-dev libavformat-dev libswscale-dev libv4l-dev \
+  libxvidcore-dev libx264-dev libjpeg-dev libpng-dev \
+  libtiff-dev g++
+pkg-config --modversion opencv4 // check the version that was installed, will return a version # if done correctly
+
+// BUILDING THE APP
+cd ~/source/repos/ei_demo/build // go to directory where build files will be stored
+cmake .. // checks parent directory and links appropriate files
+make // creates the executable app, make sure ei_demo folder containes CMakeLists.txt, traffic_det.cpp, and build folder
+
+// RUNNING THE APP (FOR FINAL DEMO)
+/home/davehjr/source/repos/ei_demo/build/app // runs the app from the terminal
+sudo crontab -e // set up new crontab
+@reboot /home/davehjr/source/repos/ei_demo/build/app & // type into crontab prompt to automatically run the app when the pi boots up
