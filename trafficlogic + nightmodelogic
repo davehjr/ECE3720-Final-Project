@@ -1,0 +1,107 @@
+#define SIDE_MAX_MS     25000
+#define YELLOW_MS        3000
+#define ALL_RED_MS       1000
+
+#define NIGHT_ldrValue       20    // Range is 0-255 if below 40 = night
+#define DAY_ldrValue      60    // above 90 = day
+#define NIGHT_FLASH_MS    500    // flash on/off every 0.5 s
+#define ADC_SAMPLE_MS     100    // read the LDR every 100 ms
+#define DARK_DEBOUNCE_MS  5000   // reading must hold 5 s before switching modes
+
+#define NIGHT_PATTERN_ON          0x0A   // 0000_1010: MY + SR on
+#define NIGHT_PATTERN_OFF         0x00   // all off for the flash
+
+unsigned int ldrValue = 0;
+unsigned char rawDark = 0;     // 1 = LDR says dark right now
+unsigned int  darkTimer = 0;   // ms the raw reading has disagreed with isDark
+unsigned int  adcTimer = 0;    // ms since the last LDR sample
+unsigned char isNight = 0;
+unsigned int sideWaitMs = 0;    // ms the first side-street car has waited
+
+
+// placeholder inputs
+// later these will come from the Pi: Pi_Alive(), Pi_Cars(), Pi_WaitSec()
+unsigned char piAlive = 0;      // 0 = no Pi, run fixed timing
+unsigned char sideCars = 0;     // 0-3 cars waiting on the side street
+unsigned char sideWait = 0;     // 0-63 seconds the first car has waited
+unsigned char emergency = 0;    // 1 = emergency vehicle
+
+unsigned char state = S_RED_B;  // start safe, leads to main green
+unsigned int elapsed = 0;       // ms spent in the current state
+
+void IO_Init(void);
+void Go(unsigned char newState, unsigned char pattern);
+unsigned char SideNeedsGreen(void);
+void ATD(void);
+void Read(void);
+
+void main(void)
+{
+    unsigned int lastTick;
+
+    clock_init();       // 24 MHz bus + 1 ms timer interrupt (clock.c)
+    IO_Init();
+    SCI1_Init();        // receive bytes from the Pi (pi_link.c)
+    EnableInterrupts;
+
+    ATD();              // must come after EnableInterrupts (it waits on the timer)
+
+    Go(S_RED_B, ALL_RED); //start at all red
+    lastTick = clock_ms();
+
+    for(;;)
+    {
+        while(lastTick == clock_ms()) {}   // wait for the next 1 ms timer interrupt
+        lastTick++;
+        elapsed++;
+
+        // camera data from the Pi
+        Pi_Read();
+        piAlive  = Pi_Alive();
+        sideCars = Pi_Cars();
+
+        // the Dragon12 times how long side-street cars have waited
+        if(state == S_SIDE_GREEN || state == S_SIDE_YELLOW || sideCars == 0)
+        {
+            sideWaitMs = 0;
+        }
+        else if(sideWaitMs < 65000)
+        {
+            sideWaitMs++;
+        }
+        sideWait = (unsigned char)(sideWaitMs / 1000);
+void IO_Init(void)
+{
+    DDRJ |= 0x02;       // PJ1 output
+    PTJ &= 0xFD;        // PJ1 low = enable the PORTB LEDs
+    DDRA = 0xFF;        // PA7-PA0 outputs
+    DDRB = 0xFF;        // PB7-PB0 outputs
+    PORTB = ALL_RED;
+    PORTA = ALL_RED;
+}
+
+ /* class 11/17 slide 33 also from lab 6 */
+void ATD(){
+ unsigned int t;
+ ATD0CTL2 = 0x80;       // ATD on
+ t = clock_ms();
+ while(clock_ms() - t < 2) {}   // wait 1-2 ms, delay needs to be atleast 20us
+
+ ATD0CTL3 = 0x08;      // one conversion per sequence;
+ ATD0CTL4 = 0xE3;       //8-bit result, sample time 16 ATD clocks, ATD clock = bus / (2 × (N+1)) = bus / 8 = 3MHz ;
+                                                          // slide 22
+ 
+}
+
+
+   /* Lab 6 */
+void Read(){
+ 
+ 
+  ATD0CTL5 = 0x84; // start the conversion 0x87 is for onboard POT AN7, use 0x84 for light sensor on Dragon12
+ 
+ while(!(ATD0STAT0 & ATD0STAT0_SCF_MASK));  
+ ldrValue = ATD0DR0L;  // (0-255)
+
+ 
+}
