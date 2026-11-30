@@ -90,7 +90,7 @@ https://resources.basicmicro.com/configuring-the-raspberry-pi-5-serial-port/
 https://www.youtube.com/watch?v=Gl9HS7-H0mI
 
 Generative AI Prompts (Microsoft Copilot)
-- See https://github.com/davehjr/ECE3720-Final-Project/edit/main/GenAI_Prompts.txt
+- See https://github.com/davehjr/ECE3720-Final-Project/blob/main/GenAI_Prompts.md
 
 ## CAD Traffic Intersection Design and Pi to Dragon12 Communication Research (Justin Aquilina)
 
