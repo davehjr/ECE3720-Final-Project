@@ -32,7 +32,7 @@
 // timing
 #define GREEN_MS        15000 //fixed mode green for when if pi connection lost
 #define SIDE_MIN_MS      5000
-#define SIDE_MAX_MS     15000
+#define SIDE_MAX_MS     25000
 #define YELLOW_MS        3000
 #define ALL_RED_MS       1000
 
