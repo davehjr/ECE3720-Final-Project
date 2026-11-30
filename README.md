@@ -47,7 +47,8 @@ Implement computer vision techniques to detect 1 or more cars waiting at
 the side street part of the intersection. Transmit camera data to HCS12
 via UART.
 
-Files: Raspberry Pi 5 Terminal Communication, cardet1-cpp-mcu-v2-impulse-#1.zip
+Files: trafficdet.cpp, CMakeLists.txt, Raspberry Pi 5 Terminal Commands, cardet1-cpp-mcu-v2-impulse-#1.zip, trafficdet-cpp-mcu-v2-impulse-#1.zip,
+Arduino_Pi_Receiver.ino, uart_tx.cpp
 
 ### Hardware other than the Dragon12 (this subsystem)
 - Raspberry Pi 5
