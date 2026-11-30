@@ -27,21 +27,19 @@
 #define S_SIDE_GREEN   3
 #define S_SIDE_YELLOW  4
 #define S_RED_B        5    // all red, leads to main green
-#define S_EMERGENCY    6
 
 // timing
-#define GREEN_MS        15000 //fixed mode green for when if pi connection lost
+#define GREEN_MS        25000 //fixed mode green for when if pi connection lost
 #define SIDE_MIN_MS      5000
 #define SIDE_MAX_MS     25000
 #define YELLOW_MS        3000
 #define ALL_RED_MS       1000
 
 // placeholder inputs
-// later these will come from the Pi: Pi_Alive(), Pi_Cars(), Pi_WaitSec()
+// later these will come from the Pi: Pi_Alive(), Pi_Cars()
 unsigned char piAlive = 0;      // 0 = no Pi, run fixed timing
 unsigned char sideCars = 0;     // 0-3 cars waiting on the side street
-unsigned char sideWait = 0;     // 0-63 seconds the first car has waited
-unsigned char emergency = 0;    // 1 = emergency vehicle
+unsigned char sideWait = 0;     // 0-65 seconds the first car has waited
 
 unsigned char state = S_RED_B;  // start safe, leads to main green
 unsigned int elapsed = 0;       // ms spent in the current state
@@ -84,19 +82,8 @@ void main(void)
             sideWaitMs++;
         }
         sideWait = (unsigned char)(sideWaitMs / 1000);
-        // emergency overrides everything
-        if(emergency)
-        {
-            if(state != S_EMERGENCY)  //emergency detected but not there yet
-            {
-                Go(S_EMERGENCY, ALL_RED); //set emergency
-            }
-        }
-        else if(state == S_EMERGENCY) //still at emergency when its over
-        {
-            Go(S_RED_B, ALL_RED);       // emergency over: all red, then main green
-        }
-        else if(state == S_MAIN_GREEN)
+        
+        if(state == S_MAIN_GREEN)
         {
             if(SideNeedsGreen() || (!piAlive && elapsed >= GREEN_MS)) //at green but cars waited long enough OR lost comms to Pi
             {
@@ -115,7 +102,7 @@ void main(void)
         {
             if(elapsed >= SIDE_MAX_MS ||
                (elapsed >= SIDE_MIN_MS && piAlive && sideCars == 0) ||
-               (!piAlive && elapsed >= GREEN_MS)) //max side green OR pi alive and 5s passed and no cars waiting OR pi is dead and 15s passed
+               (!piAlive && elapsed >= 10000)) //max side green OR pi alive and 5s passed and no cars waiting OR pi is dead and 10s (10000ms) passed
             {
                 Go(S_SIDE_YELLOW, MAIN_RED_SIDE_YELLOW1 | MAIN_RED_SIDE_YELLOW2);
             }
@@ -135,9 +122,9 @@ void main(void)
 unsigned char SideNeedsGreen(void)
 {
     if(!piAlive) return 0; //is our pi comms working?
-    if(sideCars == 1 && sideWait >= 45) return 1;
-    if(sideCars == 2 && sideWait >= 30) return 1;
-    if(sideCars == 3 && sideWait >= 15) return 1;
+    if(sideCars == 1 && sideWait >= 15) return 1;
+    if(sideCars == 2 && sideWait >= 10) return 1;
+    if(sideCars == 3 && sideWait >= 5) return 1;
     return 0;
 }
 
