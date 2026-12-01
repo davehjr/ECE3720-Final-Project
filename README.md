@@ -96,20 +96,21 @@ Generative AI Prompts (Microsoft Copilot)
 ## CAD Traffic Intersection Design, Pi to Dragon12 Communication Research and Night Mode code (Justin Aquilina)
 
 solid structure to mount electronics on + model intersection for cars to drive on,
-camera mounted on the top. Researched 2 different potential methods to communicate between Pi and Dragon12, using UART.
+camera mounted on the top. Researched 2 different potential methods to communicate between Pi and Dragon12, using UART. ADC connected to Q1 phototransistor on board, AI night mode logic then coded logic based on the AI diagram.
 
-for the communication between the Pi and Dragon12 we used UART. According to my research we need to use a logic level shifter or USB - USB communication. During testing we tried UART communication to SCI1, we did not have a logic level shifter we just wired the Pi directly to the Dragon12 GND and signal. Since the Dragon12 does not send any information to the Pi theoretically we shouldn't damage anything. This is because the pi is 3.3V logic which cant damage the Dragon12 because 3.3V is less than the 5V the Dragon12 uses. If the Dragon12 were to send data to the Pi (which we did not test) he Pi pin might be damage. I did not get a chance to confirm this but I think the Dragon12 still recognizes the 3.3V as a logic high that is sent from the Pi?
+for the communication between the Pi and Dragon12 we used UART. According to my research we need to use a logic level shifter or USB - USB communication. During testing we tried UART communication to SCI1, we did not have a logic level shifter we just wired the Pi directly to the Dragon12 GND and signal. Since the Dragon12 does not send any information to the Pi theoretically we shouldn't damage anything. This is because the pi is 3.3V logic which cant damage the Dragon12 because 3.3V is less than the 5V the Dragon12 uses. If the Dragon12 were to send data to the Pi (which we did not test) he Pi pin might be damage. I did not get a chance to confirm this but I think the Dragon12 still recognizes the 3.3V as a logic high that is sent from the Pi? If we were to send data from the Dragon12 TX --> Pi Rx then we need logic level converter for sure. 
 
-For the Night Mode coding I used Claude to generate a ASM chart with the logic for night mode. I did this because I didn't feel like I had enough time to figure out the logic for the night mode code. I did however write the code for the if/else statements based on the Claude generated diagram, and I did write the code for the ATD conversion on the Dragon12 which is from lab 6. For night mode we used the on-board phototransistor which is AN4 (0x84) on the boards data sheet.
+For the Night Mode coding I used Claude to generate a ASM chart with the logic for night mode. I did this because I didn't feel like I had enough time to figure out the logic for the night mode code. I did however write the code for the if/else statements based on the Claude generated diagram, and I did write the code for the ATD conversion on the Dragon12 which is from lab 6. For night mode we used the on-board phototransistor which is AN4 (0x84) on the boards data sheet. I then pasted my code into Claude to see if my code would work, I then made any necessary changes to my code that Claude suggested.
 
-Files: Fusion CAD model ---> (https://a360.co/4B5mQLK)
-Claude transcript to generate ASM diagram ---> (https://claude.ai/share/21cbc7db-c0c5-4a01-97d5-35d77bec8b7b)
+Files: Intersection_CAD_Model, Pi-Dragon12_Communication_Research, Night_Mode.C, GenAI_Prompts_Justin_Aquilina, trafficlogic + nightmodelogic
+Fusion CAD model ---> (https://a360.co/4B5mQLK)
 
 ### Notes
 The CAD model is done, giving us a good base for the project.
 The first method to communicate between boards is UART connecting TX/RX pins on both boards,
 Using a Logic Level Shifter. The second method technically is not UART, using the Pi's USB to the Dragon12's USB to communicate 
 Method 2 uses less components while Method 1 may be a better long term solution.
+We decided to use UART directly as explained above (No Logic Converter, probably not the best idea but it works!).
 
 ### References:
 - TXS0108E Level Shifter datasheet
@@ -119,7 +120,10 @@ https://youtu.be/f7aySy_0URE
 - Dragon12 user manual
 https://moodle.oakland.edu/pluginfile.php/11041061/mod_resource/content/0/Dragon12_light_hcs12_manual_A.pdf
 - HCS12 Datasheet
-https://moodle.oakland.edu/pluginfile.php/11041060/mod_resource/content/0/HCS12COREUG.pdf 
+https://moodle.oakland.edu/pluginfile.php/11041060/mod_resource/content/0/HCS12COREUG.pdf
+ - Claude AI (Anthropic)
+Claude transcript to generate ASM diagram ---> (https://claude.ai/share/21cbc7db-c0c5-4a01-97d5-35d77bec8b7b)
+Claude transcript to ask AI about not using the L.L.C chip because I was curious about the question Dr. Bowers asked during Milestone 3 presentation Claude confirms my thinking was correct on why we don't need a L.L.C only to send data from Pi to Dragon12 (marginal but works) ---> https://claude.ai/share/1b2a8fd6-831c-4c12-be5c-4c527260dc17
 
 ### UART Receive and Traffic Logic (Anthony Putrus)
 
