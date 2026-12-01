@@ -6,7 +6,10 @@ ECE 3720 Final Project
 
 ### Link's to Google Doc's
 - Notes/ideas ----> (https://docs.google.com/document/d/1CXY0ckCbr0uh1d2bbIugTZ3-Kkri9Xm0IxcwYGNHimU/edit?usp=sharing)
-- Status Report ----> (https://docs.google.com/document/d/1IT9ALkAubmx2YQJg4QNXKdJEr5QOwmcFIZtEcxEPNfI/edit?usp=sharing)
+- Status Report 1 ----> (https://docs.google.com/document/d/1IT9ALkAubmx2YQJg4QNXKdJEr5QOwmcFIZtEcxEPNfI/edit?usp=sharing)
+- status Report 2 ----> (https://1drv.ms/w/c/4e842ca445f01739/IQCXQ7iPf2zmR4Bf1e1X_foEAR3iwleAUoiqXAtuMg642M8?e=wv5r9Z)
+- Demo Video ----> (https://youtu.be/07kLqatILbQ?si=lhV_kyCxM5dAwCIn)
+- Final Presentation ----> (https://1drv.ms/p/c/4e842ca445f01739/IQCjbAniWeNoT7VbbStdxkQXAdaDJCXHcqf_DLMDo62LBMU?e=kIuqlj)
 
 
 ## Car motion and signal outputs (Mario Ivezaj)
