@@ -1,0 +1,342 @@
+1. #PROMPT
+How to set up an interrupt vector in CodeWarrior, how to clear the timer flag, or which git commands to use.
+#RESPONSE
+The examples below are for HCS12 assembly in CodeWarrior, since that's what your lab uses.
+
+1. Setting up an interrupt vector
+
+First check which kind of project you have:
+
+Absolute assembly. The bottom of main.asm has ORG $FFFE / DC.W Entry. Add your vector right next to that one:
+
+asm
+            ORG   $FFEE
+            DC.W  TC0_ISR        ; Timer channel 0 vector
+            ORG   $FFFE
+            DC.W  Entry          ; Reset vector (already there)
+
+Relocatable assembly. The project has a .prm file with a line like VECTOR 0 Entry. Export the label in main.asm and add a line to the .prm:
+
+asm
+            XDEF  TC0_ISR        ; in main.asm
+VECTOR ADDRESS 0xFFEE TC0_ISR    // in the .prm, next to VECTOR 0 Entry
+
+You can also write VECTOR 8 TC0_ISR. Vector number n sits at address $FFFE − 2n.
+
+Then enable the interrupt and write the ISR:
+
+asm
+PERIOD      EQU   1000
+
+; --- init (in main, after LDS) ---
+            MOVB  #$80, TSCR1     ; TEN = 1, timer on
+            MOVB  #$03, TSCR2     ; prescaler /8
+            BSET  TIOS, #$01      ; ch0 = output compare
+            LDD   TCNT
+            ADDD  #PERIOD
+            STD   TC0             ; first compare time
+            MOVB  #$01, TFLG1     ; clear any stale flag
+            BSET  TIE, #$01       ; enable ch0 interrupt
+            CLI                   ; unmask interrupts (I bit is set at reset)
+
+; --- ISR ---
+TC0_ISR:    LDD   TC0
+            ADDD  #PERIOD
+            STD   TC0             ; schedule the next one
+            MOVB  #$01, TFLG1     ; clear C0F
+            ; ... your work ...
+            RTI                   ; RTI, not RTS
+
+The CPU saves CCR, D, X and Y automatically when the interrupt fires, so you don't need to push them yourself.
+
+2. Clearing the timer flag
+
+On the HCS12 you clear a flag by writing a 1 to its bit:
+
+Interrupt	Vector	Enable bit	Clear the flag with
+Timer ch0 (OC/IC)	$FFEE	TIE bit 0	MOVB #$01, TFLG1
+Timer ch n	$FFEE − 2n	TIE bit n	MOVB #(1<<n), TFLG1
+Timer overflow	$FFDE	TSCR2 bit 7 (TOI)	MOVB #$80, TFLG2
+Real-time interrupt	$FFF0	CRGINT bit 7 (RTIE)	MOVB #$80, CRGFLG
+
+Don't use BSET TFLG1, #$01. BSET reads the register, ORs in your bit, then writes the whole byte back. Any other flag that was already 1 gets written back as 1, so it gets cleared too, and you lose those pending interrupts. Use MOVB. If you'd rather use a read-modify-write instruction, BCLR TFLG1, #$FE is the safe version.
+
+There's also a fast flag clear option. If you set TFFCA (MOVB #$90, TSCR1), just reading or writing TC0 clears C0F, and any access to TCNT clears TOF. That's why some examples never clear the flag explicitly.
+
+If the ISR never runs, check these: TEN is set, the TIE bit is set, CLI actually ran, and the vector address is right. If it runs over and over, the flag isn't being cleared.
+
+If you ever run this on a real board with the D-Bug12 monitor (no simulator), the $FFxx vectors belong to the monitor. You'd use its RAM pseudo-vector table instead, so check the board manual.
+
+3. Git commands
+bash
+# one-time setup
+git config --global user.name "Your Name"
+git config --global user.email "you@oakland.edu"
+
+# start a repo and link it to GitHub
+git init
+git remote add origin <repo-url>
+git push -u origin main          # first push only
+
+# or copy an existing repo
+git clone <repo-url>
+
+# everyday loop
+git status                       # what changed
+git add main.asm                 # stage one file (git add . = everything)
+git commit -m "Add TC0 ISR"
+git push                         # upload
+git pull                         # get your partner's changes
+
+# history and undo
+git log --oneline
+git diff                         # see uncommitted changes
+git restore main.asm             # throw away uncommitted edits to a file
+git checkout <hash> -- main.asm  # bring back an old version of a file
+
+# branches
+git switch -c lab3               # make and switch to a new branch
+git switch main
+git merge lab3
+
+For CodeWarrior projects, add a .gitignore so build output doesn't get committed. This covers it for the classic IDE:
+
+bin/
+*_Data/
+*.abs
+*.s19
+
+If you paste your lab's main.asm, I can put the ISR and vector into it for you.
+
+2. #PROMPT
+review this please! (it is the finished trafficlogic.c)
+#RESPONSE
+I found four real bugs. Two are in the emergency handling, one is in the car-count check, and one depends on what's in clock.h. The overall structure is good: the tick loop catches up instead of drifting when a pass runs long, every transition goes through Go() so the lights and the state timer stay in sync, and it falls back to fixed timing when the Pi drops. Here's what I'd fix, most important first.
+
+Bugs
+
+1. An emergency jumps from green straight to all-red. If emergency goes high during S_MAIN_GREEN or S_SIDE_GREEN, lines 87–92 switch to ALL_RED right away with no yellow, so drivers get no warning. Run the green direction through its yellow first:
+
+c
+if(emergency)
+{
+    if(state == S_MAIN_GREEN)
+        Go(S_MAIN_YELLOW, MAIN_YELLOW_SIDE_RED1);
+    else if(state == S_SIDE_GREEN)
+        Go(S_SIDE_YELLOW, MAIN_RED_SIDE_YELLOW1);
+    else if(state == S_MAIN_YELLOW || state == S_SIDE_YELLOW)
+    {
+        if(elapsed >= YELLOW_MS) Go(S_EMERGENCY, ALL_RED);   // finish the yellow
+    }
+    else if(state != S_EMERGENCY)      // RED_A or RED_B: already all red
+        Go(S_EMERGENCY, ALL_RED);
+}
+
+While emergency is high, the normal yellow-to-red code never runs, so this branch has to finish the yellow itself.
+
+2. Main green can last 1 ms after an emergency. sideWaitMs only resets during side green and side yellow, so it keeps counting through S_EMERGENCY. Say 3 cars wait through a 20 s emergency. When it ends, the light goes RED_B → MAIN_GREEN, and on the very next tick SideNeedsGreen() is already true. Main drivers see red jump to yellow. The fix is a minimum main green:
+
+c
+#define MAIN_MIN_MS  10000
+
+else if(state == S_MAIN_GREEN)
+{
+    if(elapsed >= MAIN_MIN_MS &&
+       (SideNeedsGreen() || (!piAlive && elapsed >= GREEN_MS)))
+
+In normal running you already get about 14 s of main green (the 15 s wait for 3 cars, minus the 1 s all-red). Stating the minimum outright is safer and makes it obvious to whoever reads the code.
+
+3. More than 3 cars never gets a green. SideNeedsGreen() checks sideCars == 3. If the Pi ever reports 4 or more, all three checks fail and the side street never gets a green while the Pi is connected. Use >=:
+
+c
+if(sideCars >= 3 && sideWait >= 15) return 1;
+
+4. lastTick needs the same type as clock_ms(). If clock_ms() returns an unsigned long, then at 65.536 s lastTick (an unsigned int) wraps to 0 while clock_ms() keeps counting. The == never matches again, the wait loop stops waiting, and every timer runs at loop speed, so the lights cycle as fast as the loop runs. Two things to check in clock.c as well:
+
+The ms counter should be volatile.
+If the counter is 32-bit, read it with interrupts disabled. The HCS12 reads a 32-bit value in two steps, and the ISR can fire in between.
+
+5. emergency is never set. Nothing assigns it, so the emergency code never runs yet. When you hook it up, decide what should happen if the Pi drops mid-emergency. Right now a leftover 1 would hold all-red forever. One option is to only trust it while the Pi is alive:
+
+c
+emergency = piAlive ? Pi_Emergency() : 0;   // whatever pi_link calls it
+Robustness
+
+6. One missed camera frame resets the wait timer. If the camera loses a car for a single frame, sideCars == 0 on line 77 resets sideWaitMs, and a 40 s wait drops back to 0. The same glitch can end the side green early at 5 s (line 116). Only treat the side street as empty after it has read 0 for a while:
+
+c
+#define EMPTY_MS  1500
+unsigned int emptyMs = 0;
+
+// in the loop, after reading sideCars:
+if(sideCars == 0) { if(emptyMs < 65000) emptyMs++; }
+else emptyMs = 0;
+
+Then use emptyMs >= EMPTY_MS in place of sideCars == 0 on lines 77 and 116.
+
+7. Stop elapsed from wrapping. Main green can last as long as no side cars show up, so elapsed wraps back to 0 after 65.5 s. Once you add a minimum green, a wrap would hold main green up to 10 extra seconds for no reason. Cap it instead: if(elapsed < 0xFFFF) elapsed++;
+
+Cleanup
+The ...1 and ...2 defines have the same values, so MAIN_YELLOW_SIDE_RED1 | MAIN_YELLOW_SIDE_RED2 is just 0x0A. Keep one set. If the two ports are ever wired differently, ORing them would mix their bits, so pass two patterns to Go() instead.
+The comments on lines 38–43 are out of date. piAlive and sideCars now come from the Pi, Pi_WaitSec() was replaced by timing on the Dragon12, and sideWait goes up to 65, not 63.
+In side green, (!piAlive && elapsed >= GREEN_MS) does nothing extra as long as SIDE_MAX_MS == GREEN_MS. Drop it, or give fixed mode its own FIXED_SIDE_MS.
+Turn the 45/30/15 thresholds into #defines. Consider a switch(state) in place of the if/else chain, since it's easier to read and to walk a TA through.
+Dragon12 hardware
+PORTB also drives the 7-segment display segments. If the digits light up with junk, turn them off with DDRP |= 0x0F; PTP |= 0x0F;.
+PORTA is wired to the keypad. Using it as outputs works, but pressing a key connects two output pins, so keep hands off the keypad during the demo.
+
+I couldn't see clock.c or pi_link.c, so #4 and #5 depend on what's in them. Want me to apply all of this and send back the full revised file?
+
+3. #Prompt
+can you be more specific about what is wrong with my code and if there is any articles or anything i can read or what youtube videos to watch so i can correct it???
+#RESPONSE
+I'll run your code in a small simulator so I can show you exactly what goes wrong, with timelines, and I'll find articles and videos for each problem.
+
+I compiled your file unchanged on a PC test bench with a fake 1 ms clock and a fake Pi. I set int to 16 bits so it behaves like CodeWarrior on the HCS12. I don't have your clock.c or pi_link.c, so those are stand-ins. Every timeline below is real output from those runs.
+
+Bug 1: An emergency switches a green straight to red (lines 87–93)
+ 1.000 s  MAIN_GREEN   main GREEN  side RED
+20.000 s  >> emergency = 1
+20.000 s  EMERGENCY    main RED    side RED      <- no yellow at all
+
+Why: if(state != S_EMERGENCY) Go(S_EMERGENCY, ALL_RED); jumps to all-red from any state, including green. A driver right at the stop line gets no warning.
+
+Fix: When emergency goes high, check which state you're in:
+
+If you're in a green state, go to that direction's yellow.
+If you're in a yellow state, let the 3 s finish, then go to EMERGENCY.
+If you're in RED_A or RED_B, go straight to EMERGENCY.
+
+One catch: while emergency is 1, your if/else chain never reaches the normal yellow code. So the emergency branch has to check elapsed >= YELLOW_MS itself.
+
+Read: Real traffic controllers have to follow this rule. MUTCD Section 4F.19 says that during the transition into preemption, during preemption, and during the transition out of it, the yellow change interval and any red clearance interval that follows shall not be shortened or omitted. This study page walks through the whole preemption sequence. 
+open-exam-prep
+
+Bug 2: Main gets a 1 ms green after an emergency (lines 77 and 100)
+ 5.000 s  >> 3 side cars arrive
+ 8.000 s  EMERGENCY    main RED    side RED
+30.000 s  >> emergency = 0
+30.000 s  RED_B        main RED    side RED
+31.000 s  MAIN_GREEN   main GREEN  side RED
+31.001 s  MAIN_YELLOW  main YELLOW side RED      <- green lasted 1 ms
+
+Why: Line 77 only resets sideWaitMs during side green or side yellow, so it keeps counting through the emergency. By the time main turns green, the cars have "waited" 26 s. Since 26 ≥ 15, SideNeedsGreen() is true on the first tick of main green.
+
+Fix: Add a minimum main green, for example #define MAIN_MIN_MS 10000. Then put elapsed >= MAIN_MIN_MS && in front of the rest of the condition on line 100.
+
+Watch: Miro Samek's State Machines Part-2: Guard conditions. Every if that decides a transition in your code is a guard condition, and this lesson is about designing those deliberately.
+
+Bug 3: Four or more cars never get a green (lines 137–139)
+3 cars at 5 s  ->  main yellow at 20.0 s        (works)
+4 cars at 5 s  ->  main stays green for the entire 200 s run
+
+Why: The checks use ==, so 4 doesn't match any of them. Your comment says the Pi sends 0–3, but only the Pi's code limits that. Nothing on the Dragon12 checks it.
+
+Fix: Change the 3-car line to sideCars >= 3. Or clamp the value right after you read it: if(sideCars > 3) sideCars = 3;.
+
+Bug 4: Timing falls apart after 65.5 s, if clock_ms() returns 32 bits (lines 55, 63, 67)
+
+With a 16-bit clock_ms(), the fixed-time cycle stayed correct for the whole 80 s run. With a 32-bit one:
+
+58.000 s  SIDE_GREEN   main RED    side GREEN
+65.850 s  SIDE_YELLOW  main RED    side YELLOW   <- 15 s green cut to 7.9 s
+65.976 s  RED_B        main RED    side RED      <- 3 s yellow lasted 0.13 s
+66.018 s  MAIN_GREEN   main GREEN  side RED
+66.648 s  MAIN_YELLOW  main YELLOW side RED      <- 15 s green lasted 0.63 s
+...and it keeps cycling this fast from then on
+
+Why:
+
+lastTick is an unsigned int, which is 16 bits in CodeWarrior, so its maximum is 65,535.
+At 65,535 ms, lastTick++ wraps to 0, but clock_ms() keeps going to 65,536.
+0 == 65536 is never true, so the while on line 67 stops waiting.
+From then on, every pass through the loop counts as a millisecond.
+
+On my test bench one pass took about 40 µs. Your board's speed will be different, but the timing will be just as wrong.
+
+Check: Open clock.h and look at what clock_ms() returns. If it's unsigned int, you're fine. If it's unsigned long, make lastTick an unsigned long too.
+
+While you're in clock.c, check two more things:
+
+The counter the ISR increments should be volatile. Without it, the compiler can keep using an old copy and never see the ISR's updates.
+A 32-bit counter should be read with interrupts off, for example DisableInterrupts; t = ms_count; EnableInterrupts;. The HCS12 reads 32 bits as two 16-bit halves. If the timer ISR fires between them, the value you get can be off by about 65 seconds.
+
+Read and watch:
+
+Arduino's millis() has the same wraparound problem, and there are good write-ups on it. This one uses a 16-bit example like yours: a clock that started at 65530 and now reads 4 has counted 10 steps, and 4 minus 65530, stored in an unsigned int, is exactly 10. Bald Engineer's version explains the only way to properly handle millis() rollover is with subtraction. 
+coddy
+baldengineer
+Nigel Jones, Introduction to the Volatile Keyword. It shows how a loop becomes infinite because the compiler assumes the value will always be the same and never rereads it. 
+ncsu
+Samek's Lesson 5: the volatile keyword and Lesson 20: Race Conditions.
+Bug 5: emergency is never set (line 43)
+
+Nothing in the file writes to emergency after it's declared, so bugs 1 and 2 can't happen yet. They'll appear as soon as you connect it to the Pi, which will probably be right before your demo.
+
+When you hook it up, decide what happens if the Pi disconnects while emergency is 1. As written, the light would stay all-red forever. One option is emergency = piAlive ? Pi_Emergency() : 0;.
+
+Problem 6: One missed camera frame resets the wait or ends side green early (lines 77 and 116)
+1 car waiting from 5 s, no glitches:        side green at 54.0 s  (waited 49 s)
+same, camera misses it from 40.0 to 40.1 s: side green at 89.1 s  (waited 84 s)
+
+2 cars waiting the whole time, camera misses them at 45.0 s (6 s into side green):
+45.000 s  SIDE_YELLOW     <- side green ended right away, 9 s early
+
+Why: Both lines react to a single reading of sideCars == 0.
+
+Fix: Count how many milliseconds in a row sideCars has been 0. Only treat the street as empty once that count reaches about 1000–2000 ms. It's the same idea as debouncing a button.
+
+Read: Jack Ganssle's A Guide to Debouncing. Part 1 describes the problem of debouncing and gives empirical data. Part 2 shows, first, hardware solutions and then software debouncing code. His recommended method is to respond to tick interrupts, say once a millisecond, and sample the input then. Your 1 ms loop already works that way. 
+ganssle
+eejournal
+
+Smaller things
+elapsed wraps after 65.5 s of main green. That's harmless now. Once you add MAIN_MIN_MS, though, a wrap could hold main green up to 10 extra seconds. Make it stop at the maximum instead: if(elapsed < 0xFFFF) elapsed++;
+The cleanup items from my last message still apply. The 1/2 defines are duplicates, the comments on lines 38–43 are out of date, the !piAlive check in side green is redundant, and 45/30/15 should be #defines.
+Dragon12 hardware:
+PORTB drives the 7-Seg LEDs (anode) and PTP0-PTP3 provide grounds (cathode), so set PTP0–3 high if the digits show junk. 
+trainer4edu
+Oakland's own ECE 470 notes say PORTA is connected to the keypad on the board, so don't press the keypad during the demo. 
+oakland
+Videos for the big picture (watch these first)
+Jonathan Valvano, Traffic light FSM: Professors Valvano and Yerraballi show how to design the FSM state graph for a traffic light. His free ebook chapter on FSMs builds the same traffic light in C. 
+www.youtube.com
+Miro Samek's state machine series: Part 1: What is a state machine? and Part 3: Input-Driven State Machines. Part 3 matches your design: it introduces input-driven state machines, the type of software state machine closest to their hardware precursors. Your code is one, since it checks its inputs every tick. 
+state-machine
+Samek, Lesson 21: Foreground-Background Architecture ("Superloop"): this is the structure of your main().
+Suggested order
+#4: check clock.h. It takes 2 minutes, and it's the bug that breaks everything.
+#3: a one-character change.
+#2: add the minimum main green.
+#1: send emergencies through yellow.
+#6: filter out camera dropouts.
+#5: connect emergency last, once #1 and #2 are fixed.
+
+When you've made your changes, paste the file back and I'll rerun all of these scenarios on it to check each bug is fixed.
+
+4.#PROMPT
+I merged my partner Justin's night mode logic into trafficlogic. When he builds, he gets 'L1822: Symbol Pi_Read is undefined.' What usually causes that in CodeWarrior?
+#RESPONSE
+L1822 comes from the linker, not the compiler. trafficlogic.c compiled fine because it saw the Pi_Read prototype in pi_link.h. Then, when the object files were linked together, none of them contained the actual body of Pi_Read(). So the real question is why that code didn't make it into Justin's build.
+
+First, count how many L1822 errors he gets.
+
+If he also gets them for SCI1_Init, Pi_Alive and Pi_Cars, the whole pi_link.c isn't being built. That's causes 1–3 below.
+If Pi_Read is the only one, pi_link.c is being built but doesn't contain a usable Pi_Read. That's cause 4.
+
+Most likely causes, in order:
+
+pi_link.c was never committed. This happens often: pi_link.h gets committed but the .c doesn't, so it builds on your machine and nowhere else. Run this on your machine:
+git ls-files "*pi_link*"
+
+If only the .h shows up, run git add pi_link.c, commit and push.
+
+The file is in his folder but not in his CodeWarrior project. Classic CodeWarrior keeps its file list in the .mcp project file, which is binary, so git can't merge it. After a merge, each of you keeps whichever .mcp won. That means pi_link.c can be sitting in the folder without being part of the project. Have him check whether pi_link.c is listed under Sources in the project window. If it isn't, he can add it with Project → Add Files. (If you're on the Eclipse-based CodeWarrior 10.x, files in the Sources folder are picked up automatically, so skip this one.)
+It's in the project but not in the build target he's using. Each file belongs to specific build targets, such as Full Chip Simulation or the hardware target. In the classic IDE, look at the target column next to pi_link.c in the project window. If it's empty for his current target, click it to include the file. In Eclipse, right-click the file and make sure it isn't excluded from the build.
+Pi_Read is missing or hidden inside pi_link.c. Have him open his copy and search for Pi_Read:
+His copy may be older than yours, from before Pi_Read existed. Compare the two with git diff <your-branch> <his-branch> -- pi_link.c.
+The name must match exactly. C is case-sensitive, so Pi_read or PI_Read won't link.
+static void Pi_Read(void) won't link either. static makes the function invisible outside its own file.
+It might be inside an #if 0 or #ifdef block that's turned off in his build. Check this especially in anything the night-mode merge touched.
+
+Since it builds for you but not for him, my bet is cause 1 or 2. If you paste his full error list or a screenshot of his project window, I can tell you which one it is.
