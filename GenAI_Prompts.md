@@ -104,4 +104,11 @@ cv::resize(current_image, resized, cv::Size(), scale, scale);
 
     input_buf[y * processed_image.cols + x] = (float)rgb;
     
-} } 
+} }
+
+### Prompt 5 (11/30/2026):
+*** Attached LED_Traffic_Test.c and Night_Mode.c
+
+5.    How do I add the Night mode code to the working traffic logic code in main.c? What is the combined code output?
+### Response:
+*** Steps on how to copy and paste lines of Night_Mode.c into LED_Traffic_Test.c, final result is what is now Dragon12_Traffic_Det.c
